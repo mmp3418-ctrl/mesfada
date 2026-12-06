@@ -6,6 +6,7 @@ import {
   PhoneCall,
   X,
 } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 import { useLanguage } from '@/context/LanguageContext'
 
 const links = [
@@ -41,17 +42,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
-          <div className="min-w-0">
-            <p className="truncate text-lg font-extrabold leading-tight text-obsidian">
-              <span className="text-brand">{t('brand.name')}</span>
-            </p>
-            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-muted">
-              {t('brand.admin')}
-            </p>
-          </div>
+          <BrandLogo size="md" showWordmark className="min-w-0 flex-1" />
           <button
             type="button"
-            className="rounded-md p-2 text-charcoal hover:bg-surface-muted lg:hidden"
+            className="shrink-0 rounded-md p-2 text-charcoal hover:bg-surface-muted lg:hidden"
             onClick={onClose}
             aria-label={t('nav.closeMenu')}
           >

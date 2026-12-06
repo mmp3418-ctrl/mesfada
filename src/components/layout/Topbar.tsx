@@ -1,4 +1,5 @@
 import { Menu, Moon, Sun } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 import { useLanguage } from '@/context/LanguageContext'
 import { useTheme } from '@/context/ThemeContext'
 
@@ -24,6 +25,7 @@ export function Topbar({ title, subtitle, onMenu }: TopbarProps) {
           >
             <Menu className="size-5" />
           </button>
+          <BrandLogo size="sm" className="mt-0.5 hidden sm:flex" />
           <div className="min-w-0">
             <h1 className="truncate text-xl font-extrabold leading-tight text-obsidian sm:text-2xl">
               {title}
