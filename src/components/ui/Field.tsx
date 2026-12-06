@@ -35,7 +35,7 @@ export function FieldShell({
 }
 
 const controlClass =
-  'w-full rounded-md border border-border-subtle bg-canvas px-3 py-2.5 text-sm text-charcoal transition duration-200 placeholder:text-muted hover:border-silver focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted'
+  'w-full rounded-md border border-border-subtle bg-surface-elevated px-3 py-2.5 text-sm leading-snug text-charcoal transition duration-200 placeholder:text-muted hover:border-silver focus:border-brand focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-muted'
 
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string

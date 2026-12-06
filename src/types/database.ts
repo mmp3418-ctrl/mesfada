@@ -16,7 +16,7 @@ export interface Product {
   standard_rating: string | null
   vehicle_type: VehicleType
   category: ProductCategory
-  /** Whole LYD amount stored as numeric in Supabase. */
+  /** Whole LYD amount stored as numeric. */
   price_lyd: number
   image_url: string | null
   is_featured: boolean

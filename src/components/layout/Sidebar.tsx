@@ -26,7 +26,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <>
       <div
-        className={`fixed inset-0 z-40 bg-obsidian/40 transition duration-200 lg:hidden ${
+        className={`fixed inset-0 z-40 bg-scrim/40 transition duration-200 lg:hidden ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={onClose}
@@ -34,16 +34,18 @@ export function Sidebar({ open, onClose }: SidebarProps) {
       />
 
       <aside
-        className={`fixed inset-y-0 start-0 z-50 flex w-[18rem] flex-col border-e border-border-subtle bg-canvas transition duration-200 lg:static lg:translate-x-0 ${
-          open ? 'translate-x-0' : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
+        className={`fixed inset-y-0 start-0 z-50 flex w-[18rem] flex-col border-e border-border-subtle bg-surface-elevated transition duration-200 lg:static lg:translate-x-0 ${
+          open
+            ? 'translate-x-0'
+            : 'max-lg:-translate-x-full max-lg:rtl:translate-x-full'
         }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
           <div className="min-w-0">
-            <p className="truncate text-lg font-extrabold text-obsidian">
+            <p className="truncate text-lg font-extrabold leading-tight text-obsidian">
               <span className="text-brand">{t('brand.name')}</span>
             </p>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-muted">
               {t('brand.admin')}
             </p>
           </div>
@@ -57,7 +59,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
           </button>
         </div>
 
-        <nav className="flex flex-1 flex-col gap-1 p-3">
+        <nav className="flex flex-1 flex-col gap-1.5 p-3">
           {links.map((link) => (
             <NavLink
               key={link.to}
@@ -75,15 +77,15 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               {({ isActive }) => (
                 <>
                   <span
-                    className={`flex size-9 items-center justify-center rounded-md ${
+                    className={`flex size-9 items-center justify-center rounded-md transition duration-200 ${
                       isActive
-                        ? 'bg-brand text-canvas'
+                        ? 'bg-brand text-canvas shadow-sm'
                         : 'bg-surface-silver text-charcoal'
                     }`}
                   >
                     <link.icon className="size-5" strokeWidth={2} />
                   </span>
-                  <span className="truncate">{t(link.key)}</span>
+                  <span className="truncate leading-snug">{t(link.key)}</span>
                   {isActive ? (
                     <span className="ms-auto h-8 w-1 rounded-full accent-rail" />
                   ) : null}
@@ -96,10 +98,10 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <div className="border-t border-border-subtle p-4">
           <div className="rounded-lg border border-border-subtle bg-surface-muted px-3 py-2.5">
             <p className="text-[11px] font-bold uppercase tracking-wide text-muted">
-              Supabase
+              {t('brand.admin')}
             </p>
             <p className="mt-1 text-xs font-semibold text-success">
-              {t('status.online')}
+              {t('common.statusReady')}
             </p>
           </div>
         </div>

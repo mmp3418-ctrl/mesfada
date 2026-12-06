@@ -5,29 +5,32 @@ import { ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
 import { useToast } from '@/context/ToastContext'
 import { getSiteContent, updateSiteContent } from '@/services/contentService'
+import {
+  translateArToEn,
+  translateManyArToEn,
+} from '@/services/translateService'
 import type { SiteContent } from '@/types/database'
+import { friendlyError } from '@/utils/errors'
 
-type ContentForm = Omit<SiteContent, 'id' | 'updated_at' | 'goal_values_ar' | 'goal_values_en'> & {
+interface ContentForm {
+  hero_badge_ar: string
+  hero_title_ar: string
+  hero_subtitle_ar: string
+  goal_title_ar: string
+  goal_mission_ar: string
+  goal_vision_ar: string
   goal_values_ar: string
-  goal_values_en: string
 }
 
 function toForm(data: SiteContent): ContentForm {
   return {
     hero_badge_ar: data.hero_badge_ar ?? '',
-    hero_badge_en: data.hero_badge_en ?? '',
     hero_title_ar: data.hero_title_ar ?? '',
-    hero_title_en: data.hero_title_en ?? '',
     hero_subtitle_ar: data.hero_subtitle_ar ?? '',
-    hero_subtitle_en: data.hero_subtitle_en ?? '',
     goal_title_ar: data.goal_title_ar ?? '',
-    goal_title_en: data.goal_title_en ?? '',
     goal_mission_ar: data.goal_mission_ar ?? '',
-    goal_mission_en: data.goal_mission_en ?? '',
     goal_vision_ar: data.goal_vision_ar ?? '',
-    goal_vision_en: data.goal_vision_en ?? '',
     goal_values_ar: (data.goal_values_ar ?? []).join('\n'),
-    goal_values_en: (data.goal_values_en ?? []).join('\n'),
   }
 }
 
@@ -53,7 +56,7 @@ export function ContentPage() {
       const data = await getSiteContent()
       setForm(toForm(data))
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(friendlyError(err, t('common.error')))
     } finally {
       setLoading(false)
     }
@@ -72,26 +75,46 @@ export function ContentPage() {
     if (!form || saving) return
     setSaving(true)
     try {
+      const valuesAr = linesToList(form.goal_values_ar)
+      const [
+        hero_badge_en,
+        hero_title_en,
+        hero_subtitle_en,
+        goal_title_en,
+        goal_mission_en,
+        goal_vision_en,
+        goal_values_en,
+      ] = await Promise.all([
+        translateArToEn(form.hero_badge_ar),
+        translateArToEn(form.hero_title_ar),
+        translateArToEn(form.hero_subtitle_ar),
+        translateArToEn(form.goal_title_ar),
+        translateArToEn(form.goal_mission_ar),
+        translateArToEn(form.goal_vision_ar),
+        translateManyArToEn(valuesAr),
+      ])
+
       await updateSiteContent({
         hero_badge_ar: form.hero_badge_ar.trim(),
-        hero_badge_en: form.hero_badge_en.trim(),
+        hero_badge_en: hero_badge_en || form.hero_badge_ar.trim(),
         hero_title_ar: form.hero_title_ar.trim(),
-        hero_title_en: form.hero_title_en.trim(),
+        hero_title_en: hero_title_en || form.hero_title_ar.trim(),
         hero_subtitle_ar: form.hero_subtitle_ar.trim(),
-        hero_subtitle_en: form.hero_subtitle_en.trim(),
+        hero_subtitle_en: hero_subtitle_en || form.hero_subtitle_ar.trim(),
         goal_title_ar: form.goal_title_ar.trim(),
-        goal_title_en: form.goal_title_en.trim(),
+        goal_title_en: goal_title_en || form.goal_title_ar.trim(),
         goal_mission_ar: form.goal_mission_ar.trim(),
-        goal_mission_en: form.goal_mission_en.trim(),
+        goal_mission_en: goal_mission_en || form.goal_mission_ar.trim(),
         goal_vision_ar: form.goal_vision_ar.trim(),
-        goal_vision_en: form.goal_vision_en.trim(),
-        goal_values_ar: linesToList(form.goal_values_ar),
-        goal_values_en: linesToList(form.goal_values_en),
+        goal_vision_en: goal_vision_en || form.goal_vision_ar.trim(),
+        goal_values_ar: valuesAr,
+        goal_values_en:
+          goal_values_en.length > 0 ? goal_values_en : valuesAr,
       })
       push(t('content.saved'), 'success')
       await load()
     } catch (err) {
-      push(err instanceof Error ? err.message : t('common.error'), 'error')
+      push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setSaving(false)
     }
@@ -109,47 +132,35 @@ export function ContentPage() {
 
   return (
     <form onSubmit={handleSave} className="space-y-6" noValidate>
+      <p className="rounded-lg border border-brand/20 bg-brand/5 px-4 py-3 text-sm font-medium text-ink-soft">
+        {t('common.autoEnHint')}
+      </p>
+
       <section className="panel-surface overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border-subtle px-5 py-4">
           <span className="h-8 w-1.5 rounded-full accent-rail" />
-          <h2 className="text-base font-extrabold text-obsidian">{t('content.hero')}</h2>
+          <h2 className="text-base font-extrabold text-obsidian">
+            {t('content.hero')}
+          </h2>
         </div>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <div className="grid gap-4 p-5">
           <TextField
-            label={t('content.badge_ar')}
+            label={t('content.badge')}
             value={form.hero_badge_ar}
             onChange={(e) => patch('hero_badge_ar', e.target.value)}
             dir="rtl"
           />
-          <TextField
-            label={t('content.badge_en')}
-            value={form.hero_badge_en}
-            onChange={(e) => patch('hero_badge_en', e.target.value)}
-            dir="ltr"
-          />
           <TextAreaField
-            label={t('content.title_ar')}
+            label={t('content.heroTitle')}
             value={form.hero_title_ar}
             onChange={(e) => patch('hero_title_ar', e.target.value)}
             dir="rtl"
           />
           <TextAreaField
-            label={t('content.title_en')}
-            value={form.hero_title_en}
-            onChange={(e) => patch('hero_title_en', e.target.value)}
-            dir="ltr"
-          />
-          <TextAreaField
-            label={t('content.subtitle_ar')}
+            label={t('content.subtitleField')}
             value={form.hero_subtitle_ar}
             onChange={(e) => patch('hero_subtitle_ar', e.target.value)}
             dir="rtl"
-          />
-          <TextAreaField
-            label={t('content.subtitle_en')}
-            value={form.hero_subtitle_en}
-            onChange={(e) => patch('hero_subtitle_en', e.target.value)}
-            dir="ltr"
           />
         </div>
       </section>
@@ -157,63 +168,41 @@ export function ContentPage() {
       <section className="panel-surface overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border-subtle px-5 py-4">
           <span className="h-8 w-1.5 rounded-full accent-rail" />
-          <h2 className="text-base font-extrabold text-obsidian">{t('content.goal')}</h2>
+          <h2 className="text-base font-extrabold text-obsidian">
+            {t('content.goal')}
+          </h2>
         </div>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <div className="grid gap-4 p-5">
           <TextField
-            label={t('content.goalTitle_ar')}
+            label={t('content.goalTitle')}
             value={form.goal_title_ar}
             onChange={(e) => patch('goal_title_ar', e.target.value)}
             dir="rtl"
           />
-          <TextField
-            label={t('content.goalTitle_en')}
-            value={form.goal_title_en}
-            onChange={(e) => patch('goal_title_en', e.target.value)}
-            dir="ltr"
-          />
           <TextAreaField
-            label={t('content.mission_ar')}
+            label={t('content.mission')}
             value={form.goal_mission_ar}
             onChange={(e) => patch('goal_mission_ar', e.target.value)}
             dir="rtl"
           />
           <TextAreaField
-            label={t('content.mission_en')}
-            value={form.goal_mission_en}
-            onChange={(e) => patch('goal_mission_en', e.target.value)}
-            dir="ltr"
-          />
-          <TextAreaField
-            label={t('content.vision_ar')}
+            label={t('content.vision')}
             value={form.goal_vision_ar}
             onChange={(e) => patch('goal_vision_ar', e.target.value)}
             dir="rtl"
           />
           <TextAreaField
-            label={t('content.vision_en')}
-            value={form.goal_vision_en}
-            onChange={(e) => patch('goal_vision_en', e.target.value)}
-            dir="ltr"
-          />
-          <TextAreaField
-            label={t('content.values_ar')}
+            label={t('content.values')}
             value={form.goal_values_ar}
             onChange={(e) => patch('goal_values_ar', e.target.value)}
             dir="rtl"
-          />
-          <TextAreaField
-            label={t('content.values_en')}
-            value={form.goal_values_en}
-            onChange={(e) => patch('goal_values_en', e.target.value)}
-            dir="ltr"
           />
         </div>
       </section>
 
       <div className="flex justify-end">
         <Button type="submit" loading={saving}>
-          {saving ? t('common.saving') : t('common.save')}
+          {saving ? t('common.translating') : t('common.save')}
         </Button>
       </div>
     </form>

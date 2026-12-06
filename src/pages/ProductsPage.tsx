@@ -17,6 +17,7 @@ import type {
   ProductInsert,
   VehicleType,
 } from '@/types/database'
+import { friendlyError } from '@/utils/errors'
 import { formatLyd, parseLydInput } from '@/utils/money'
 
 export function ProductsPage() {
@@ -46,7 +47,7 @@ export function ProductsPage() {
       }
       setPriceDrafts(drafts)
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(friendlyError(err, t('common.error')))
     } finally {
       setLoading(false)
     }
@@ -80,7 +81,7 @@ export function ProductsPage() {
       push(t('products.saved'), 'success')
       await load()
     } catch (err) {
-      push(err instanceof Error ? err.message : t('common.error'), 'error')
+      push(friendlyError(err, t('common.error')), 'error')
       throw err
     }
   }
@@ -94,7 +95,7 @@ export function ProductsPage() {
       setPendingDelete(null)
       await load()
     } catch (err) {
-      push(err instanceof Error ? err.message : t('common.error'), 'error')
+      push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setDeleting(false)
     }
@@ -113,7 +114,7 @@ export function ProductsPage() {
       push(t('products.saved'), 'success')
       await load()
     } catch (err) {
-      push(err instanceof Error ? err.message : t('common.error'), 'error')
+      push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setPriceSaving(null)
     }
@@ -187,7 +188,7 @@ export function ProductsPage() {
               <thead className="bg-obsidian text-canvas">
                 <tr>
                   <th className="px-4 py-3 text-start font-bold">
-                    {locale === 'ar' ? t('products.name_ar') : t('products.name_en')}
+                    {t('products.name')}
                   </th>
                   <th className="px-4 py-3 text-start font-bold">{t('products.brand')}</th>
                   <th className="px-4 py-3 text-start font-bold">{t('products.category')}</th>
@@ -327,7 +328,7 @@ export function ProductsPage() {
         <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
           <button
             type="button"
-            className="absolute inset-0 bg-obsidian/45"
+            className="absolute inset-0 bg-scrim/45"
             onClick={() => !deleting && setPendingDelete(null)}
           />
           <div className="relative w-full max-w-md rounded-xl border border-border-subtle bg-canvas p-5 shadow-panel">

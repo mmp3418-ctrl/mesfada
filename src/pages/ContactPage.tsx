@@ -9,27 +9,54 @@ import {
   getContactSettings,
   updateContactSettings,
 } from '@/services/contactService'
+import { translateArToEn } from '@/services/translateService'
 import type {
   ContactSettings,
   PhoneNumberEntry,
   WhatsAppNumberEntry,
 } from '@/types/database'
+import { friendlyError } from '@/utils/errors'
 import { createLocalId, normalizeWaLinkNumber } from '@/utils/id'
 
-type ContactForm = Omit<ContactSettings, 'id' | 'updated_at'>
+interface ContactForm {
+  order_whatsapp_number: string
+  order_whatsapp_display: string
+  whatsapp_numbers: Array<{
+    id: string
+    number: string
+    label_ar: string
+    wa_link_number: string
+  }>
+  phone_numbers: Array<{
+    id: string
+    number: string
+    label_ar: string
+  }>
+  facebook_url: string
+  location_ar: string
+  maps_url: string
+  working_hours_ar: string
+}
 
 function toForm(data: ContactSettings): ContactForm {
   return {
     order_whatsapp_number: data.order_whatsapp_number ?? '',
     order_whatsapp_display: data.order_whatsapp_display ?? '',
-    whatsapp_numbers: structuredClone(data.whatsapp_numbers ?? []),
-    phone_numbers: structuredClone(data.phone_numbers ?? []),
+    whatsapp_numbers: (data.whatsapp_numbers ?? []).map((item) => ({
+      id: item.id,
+      number: item.number,
+      label_ar: item.label_ar,
+      wa_link_number: item.wa_link_number,
+    })),
+    phone_numbers: (data.phone_numbers ?? []).map((item) => ({
+      id: item.id,
+      number: item.number,
+      label_ar: item.label_ar,
+    })),
     facebook_url: data.facebook_url ?? '',
     location_ar: data.location_ar ?? '',
-    location_en: data.location_en ?? '',
     maps_url: data.maps_url ?? '',
     working_hours_ar: data.working_hours_ar ?? '',
-    working_hours_en: data.working_hours_en ?? '',
   }
 }
 
@@ -48,7 +75,7 @@ export function ContactPage() {
       const data = await getContactSettings()
       setForm(toForm(data))
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.error'))
+      setError(friendlyError(err, t('common.error')))
     } finally {
       setLoading(false)
     }
@@ -62,7 +89,10 @@ export function ContactPage() {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev))
   }
 
-  function updateWa(index: number, patch: Partial<WhatsAppNumberEntry>) {
+  function updateWa(
+    index: number,
+    patch: Partial<ContactForm['whatsapp_numbers'][number]>,
+  ) {
     setForm((prev) => {
       if (!prev) return prev
       const next = [...prev.whatsapp_numbers]
@@ -71,7 +101,10 @@ export function ContactPage() {
     })
   }
 
-  function updatePhone(index: number, patch: Partial<PhoneNumberEntry>) {
+  function updatePhone(
+    index: number,
+    patch: Partial<ContactForm['phone_numbers'][number]>,
+  ) {
     setForm((prev) => {
       if (!prev) return prev
       const next = [...prev.phone_numbers]
@@ -85,35 +118,54 @@ export function ContactPage() {
     if (!form || saving) return
     setSaving(true)
     try {
-      await updateContactSettings({
-        order_whatsapp_number: form.order_whatsapp_number.trim(),
-        order_whatsapp_display: form.order_whatsapp_display.trim(),
-        whatsapp_numbers: form.whatsapp_numbers.map((item) => ({
-          ...item,
+      const [location_en, working_hours_en, ...labelTranslations] =
+        await Promise.all([
+          translateArToEn(form.location_ar),
+          translateArToEn(form.working_hours_ar),
+          ...form.whatsapp_numbers.map((item) => translateArToEn(item.label_ar)),
+          ...form.phone_numbers.map((item) => translateArToEn(item.label_ar)),
+        ])
+
+      const waLabelEns = labelTranslations.slice(0, form.whatsapp_numbers.length)
+      const phoneLabelEns = labelTranslations.slice(form.whatsapp_numbers.length)
+
+      const whatsapp_numbers: WhatsAppNumberEntry[] = form.whatsapp_numbers.map(
+        (item, index) => ({
+          id: item.id,
           number: item.number.trim(),
           label_ar: item.label_ar.trim(),
-          label_en: item.label_en.trim(),
+          label_en: waLabelEns[index] || item.label_ar.trim(),
           wa_link_number:
             normalizeWaLinkNumber(item.wa_link_number || item.number) ||
             item.wa_link_number.trim(),
-        })),
-        phone_numbers: form.phone_numbers.map((item) => ({
-          ...item,
+        }),
+      )
+
+      const phone_numbers: PhoneNumberEntry[] = form.phone_numbers.map(
+        (item, index) => ({
+          id: item.id,
           number: item.number.trim(),
           label_ar: item.label_ar.trim(),
-          label_en: item.label_en.trim(),
-        })),
+          label_en: phoneLabelEns[index] || item.label_ar.trim(),
+        }),
+      )
+
+      await updateContactSettings({
+        order_whatsapp_number: form.order_whatsapp_number.trim(),
+        order_whatsapp_display: form.order_whatsapp_display.trim(),
+        whatsapp_numbers,
+        phone_numbers,
         facebook_url: form.facebook_url.trim(),
         location_ar: form.location_ar.trim(),
-        location_en: form.location_en.trim(),
+        location_en: location_en || form.location_ar.trim(),
         maps_url: form.maps_url.trim(),
         working_hours_ar: form.working_hours_ar.trim(),
-        working_hours_en: form.working_hours_en.trim(),
+        working_hours_en: working_hours_en || form.working_hours_ar.trim(),
       })
       push(t('contact.saved'), 'success')
       await load()
     } catch (err) {
-      push(err instanceof Error ? err.message : t('common.error'), 'error')
+      push(friendlyError(err, t('common.error')), 'error')
     } finally {
       setSaving(false)
     }
@@ -131,6 +183,10 @@ export function ContactPage() {
 
   return (
     <form onSubmit={handleSave} className="space-y-6" noValidate>
+      <p className="rounded-lg border border-brand/20 bg-brand/5 px-4 py-3 text-sm font-medium text-ink-soft">
+        {t('common.autoEnHint')}
+      </p>
+
       <section className="panel-surface overflow-hidden">
         <div className="flex items-center gap-3 border-b border-border-subtle px-5 py-4">
           <span className="h-8 w-1.5 rounded-full accent-rail" />
@@ -174,7 +230,6 @@ export function ContactPage() {
                   id: createLocalId('wa'),
                   number: '',
                   label_ar: '',
-                  label_en: '',
                   wa_link_number: '',
                 },
               ])
@@ -191,20 +246,16 @@ export function ContactPage() {
             form.whatsapp_numbers.map((item, index) => (
               <div
                 key={item.id}
-                className="grid gap-3 rounded-lg border border-border-subtle bg-surface-muted/40 p-4 sm:grid-cols-2"
+                className="grid gap-3 rounded-xl border border-border-subtle bg-surface-muted/40 p-4 sm:grid-cols-2"
               >
-                <TextField
-                  label={t('contact.label_ar')}
-                  value={item.label_ar}
-                  onChange={(e) => updateWa(index, { label_ar: e.target.value })}
-                  dir="rtl"
-                />
-                <TextField
-                  label={t('contact.label_en')}
-                  value={item.label_en}
-                  onChange={(e) => updateWa(index, { label_en: e.target.value })}
-                  dir="ltr"
-                />
+                <div className="sm:col-span-2">
+                  <TextField
+                    label={t('contact.label')}
+                    value={item.label_ar}
+                    onChange={(e) => updateWa(index, { label_ar: e.target.value })}
+                    dir="rtl"
+                  />
+                </div>
                 <TextField
                   label={t('contact.number')}
                   value={item.number}
@@ -261,7 +312,6 @@ export function ContactPage() {
                   id: createLocalId('tel'),
                   number: '',
                   label_ar: '',
-                  label_en: '',
                 },
               ])
             }
@@ -277,23 +327,15 @@ export function ContactPage() {
             form.phone_numbers.map((item, index) => (
               <div
                 key={item.id}
-                className="grid gap-3 rounded-lg border border-border-subtle bg-surface-muted/40 p-4 sm:grid-cols-2"
+                className="grid gap-3 rounded-xl border border-border-subtle bg-surface-muted/40 p-4 sm:grid-cols-2"
               >
                 <TextField
-                  label={t('contact.label_ar')}
+                  label={t('contact.label')}
                   value={item.label_ar}
                   onChange={(e) =>
                     updatePhone(index, { label_ar: e.target.value })
                   }
                   dir="rtl"
-                />
-                <TextField
-                  label={t('contact.label_en')}
-                  value={item.label_en}
-                  onChange={(e) =>
-                    updatePhone(index, { label_en: e.target.value })
-                  }
-                  dir="ltr"
                 />
                 <TextField
                   label={t('contact.number')}
@@ -302,7 +344,7 @@ export function ContactPage() {
                   dir="ltr"
                   className="tabular-nums"
                 />
-                <div className="flex items-end justify-end">
+                <div className="sm:col-span-2 flex justify-end">
                   <Button
                     type="button"
                     variant="ghost"
@@ -348,44 +390,31 @@ export function ContactPage() {
             {t('contact.location')}
           </h2>
         </div>
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+        <div className="grid gap-4 p-5">
           <TextField
-            label={t('contact.location_ar')}
+            label={t('contact.locationField')}
             value={form.location_ar}
             onChange={(e) => patchRoot('location_ar', e.target.value)}
             dir="rtl"
-          />
-          <TextField
-            label={t('contact.location_en')}
-            value={form.location_en}
-            onChange={(e) => patchRoot('location_en', e.target.value)}
-            dir="ltr"
           />
           <TextField
             label={t('contact.maps')}
             value={form.maps_url}
             onChange={(e) => patchRoot('maps_url', e.target.value)}
             dir="ltr"
-            className="sm:col-span-2"
           />
           <TextField
-            label={t('contact.hours_ar')}
+            label={t('contact.hours')}
             value={form.working_hours_ar}
             onChange={(e) => patchRoot('working_hours_ar', e.target.value)}
             dir="rtl"
-          />
-          <TextField
-            label={t('contact.hours_en')}
-            value={form.working_hours_en}
-            onChange={(e) => patchRoot('working_hours_en', e.target.value)}
-            dir="ltr"
           />
         </div>
       </section>
 
       <div className="flex justify-end">
         <Button type="submit" loading={saving}>
-          {saving ? t('common.saving') : t('common.save')}
+          {saving ? t('common.translating') : t('common.save')}
         </Button>
       </div>
     </form>

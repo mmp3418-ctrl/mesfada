@@ -1,5 +1,6 @@
-import { Menu } from 'lucide-react'
+import { Menu, Moon, Sun } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
+import { useTheme } from '@/context/ThemeContext'
 
 interface TopbarProps {
   title: string
@@ -9,9 +10,10 @@ interface TopbarProps {
 
 export function Topbar({ title, subtitle, onMenu }: TopbarProps) {
   const { locale, setLocale, t } = useLanguage()
+  const { theme, toggleTheme } = useTheme()
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-subtle bg-canvas/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border-subtle bg-surface-elevated/90 backdrop-blur-md">
       <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-start gap-3">
           <button
@@ -23,7 +25,7 @@ export function Topbar({ title, subtitle, onMenu }: TopbarProps) {
             <Menu className="size-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-extrabold text-obsidian sm:text-2xl">
+            <h1 className="truncate text-xl font-extrabold leading-tight text-obsidian sm:text-2xl">
               {title}
             </h1>
             {subtitle ? (
@@ -34,36 +36,55 @@ export function Topbar({ title, subtitle, onMenu }: TopbarProps) {
           </div>
         </div>
 
-        <div
-          className="inline-flex shrink-0 rounded-md border border-border-subtle bg-surface-muted p-1"
-          role="group"
-          aria-label="Language"
-        >
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setLocale('ar')}
-            className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
-              locale === 'ar'
-                ? 'bg-obsidian text-canvas'
-                : 'text-ink-soft hover:text-charcoal'
-            }`}
+            onClick={toggleTheme}
+            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-subtle bg-surface-muted px-3 text-xs font-bold text-charcoal transition duration-200 hover:border-brand/40"
+            aria-label={t('theme.toggle')}
+            title={theme === 'light' ? t('theme.dark') : t('theme.light')}
           >
-            {t('lang.ar')}
+            {theme === 'light' ? (
+              <Moon className="size-4 text-brand" />
+            ) : (
+              <Sun className="size-4 text-precision" />
+            )}
+            <span className="hidden sm:inline">
+              {theme === 'light' ? t('theme.dark') : t('theme.light')}
+            </span>
           </button>
-          <button
-            type="button"
-            onClick={() => setLocale('en')}
-            className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
-              locale === 'en'
-                ? 'bg-obsidian text-canvas'
-                : 'text-ink-soft hover:text-charcoal'
-            }`}
+
+          <div
+            className="inline-flex rounded-md border border-border-subtle bg-surface-muted p-1"
+            role="group"
+            aria-label="Language"
           >
-            {t('lang.en')}
-          </button>
+            <button
+              type="button"
+              onClick={() => setLocale('ar')}
+              className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
+                locale === 'ar'
+                  ? 'bg-obsidian text-canvas'
+                  : 'text-ink-soft hover:text-charcoal'
+              }`}
+            >
+              {t('lang.ar')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLocale('en')}
+              className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
+                locale === 'en'
+                  ? 'bg-obsidian text-canvas'
+                  : 'text-ink-soft hover:text-charcoal'
+              }`}
+            >
+              {t('lang.en')}
+            </button>
+          </div>
         </div>
       </div>
-      <div className="h-1 w-full bg-gradient-to-r from-brand via-brand-gold to-precision" />
+      <div className="h-1 w-full brand-bar" />
     </header>
   )
 }

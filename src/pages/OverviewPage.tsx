@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Droplets,
@@ -14,6 +14,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { getContactSettings } from '@/services/contactService'
 import { listProducts } from '@/services/productService'
 import type { ContactSettings, Product } from '@/types/database'
+import { friendlyError } from '@/utils/errors'
 
 export function OverviewPage() {
   const { locale, t } = useLanguage()
@@ -21,32 +22,31 @@ export function OverviewPage() {
   const [contact, setContact] = useState<ContactSettings | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let alive = true
-    ;(async () => {
-      try {
-        const [rows, settings] = await Promise.all([
-          listProducts(),
-          getContactSettings(),
-        ])
-        if (!alive) return
-        setProducts(rows)
-        setContact(settings)
-      } catch (err) {
-        if (!alive) return
-        setError(err instanceof Error ? err.message : t('common.error'))
-      }
-    })()
-    return () => {
-      alive = false
+  const load = useCallback(async () => {
+    setError(null)
+    setProducts(null)
+    setContact(null)
+    try {
+      const [rows, settings] = await Promise.all([
+        listProducts(),
+        getContactSettings(),
+      ])
+      setProducts(rows)
+      setContact(settings)
+    } catch (err) {
+      setError(friendlyError(err, t('common.error')))
     }
   }, [t])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   if (error) {
     return (
       <ErrorBlock
         message={error}
-        onRetry={() => window.location.reload()}
+        onRetry={() => void load()}
         retryLabel={t('common.retry')}
       />
     )
@@ -88,21 +88,9 @@ export function OverviewPage() {
   ]
 
   const quick = [
-    {
-      to: '/products',
-      label: t('overview.quickProducts'),
-      icon: Droplets,
-    },
-    {
-      to: '/content',
-      label: t('overview.quickContent'),
-      icon: FileText,
-    },
-    {
-      to: '/contact',
-      label: t('overview.quickContact'),
-      icon: PhoneCall,
-    },
+    { to: '/products', label: t('overview.quickProducts'), icon: Droplets },
+    { to: '/content', label: t('overview.quickContent'), icon: FileText },
+    { to: '/contact', label: t('overview.quickContact'), icon: PhoneCall },
   ]
 
   return (
@@ -112,7 +100,7 @@ export function OverviewPage() {
         <p className="text-sm font-bold uppercase tracking-wide text-brand">
           {t('brand.name')} · {t('brand.admin')}
         </p>
-        <h2 className="mt-2 max-w-2xl text-2xl font-extrabold text-obsidian md:text-3xl">
+        <h2 className="mt-2 max-w-2xl text-2xl font-extrabold leading-tight text-obsidian md:text-3xl">
           {t('overview.title')}
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft md:text-base">
@@ -122,7 +110,10 @@ export function OverviewPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
-          <div key={card.label} className="panel-surface relative overflow-hidden p-5">
+          <div
+            key={card.label}
+            className="panel-surface panel-surface-interactive relative overflow-hidden p-5"
+          >
             <div
               className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${card.tone}`}
             />
@@ -144,32 +135,35 @@ export function OverviewPage() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="panel-surface p-5">
+        <div className="panel-surface panel-surface-interactive p-5">
           <div className="flex items-center gap-2 text-brand">
             <MessageCircle className="size-5" />
             <h3 className="text-sm font-extrabold text-obsidian">
               {t('overview.orderWa')}
             </h3>
           </div>
-          <p className="mt-3 text-2xl font-extrabold tabular-nums text-charcoal" dir="ltr">
+          <p
+            className="mt-3 text-2xl font-extrabold tabular-nums text-charcoal"
+            dir="ltr"
+          >
             {contact.order_whatsapp_display}
           </p>
           <p className="mt-1 text-sm text-muted tabular-nums" dir="ltr">
-            wa.me/{contact.order_whatsapp_number}
+            {contact.order_whatsapp_number}
           </p>
         </div>
 
-        <div className="panel-surface p-5">
+        <div className="panel-surface panel-surface-interactive p-5">
           <div className="flex items-center gap-2 text-brand">
             <MapPin className="size-5" />
             <h3 className="text-sm font-extrabold text-obsidian">
               {t('overview.location')}
             </h3>
           </div>
-          <p className="mt-3 text-lg font-bold text-charcoal">
+          <p className="mt-3 text-lg font-bold leading-snug text-charcoal">
             {locale === 'ar' ? contact.location_ar : contact.location_en}
           </p>
-          <p className="mt-1 text-sm text-ink-soft">
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
             {locale === 'ar'
               ? contact.working_hours_ar
               : contact.working_hours_en}
@@ -182,7 +176,7 @@ export function OverviewPage() {
           <Link
             key={item.to}
             to={item.to}
-            className="panel-surface flex min-h-14 items-center gap-3 px-4 py-3 transition duration-200 hover:border-brand/40 hover:shadow-panel"
+            className="panel-surface panel-surface-interactive flex min-h-14 items-center gap-3 px-4 py-3"
           >
             <span className="flex size-10 items-center justify-center rounded-md bg-brand text-canvas">
               <item.icon className="size-5" />

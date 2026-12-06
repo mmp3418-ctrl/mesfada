@@ -9,30 +9,59 @@
   --color-silver: #c0c0c0;
   --color-canvas: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-muted: #f6f6f7;
+  --color-surface-muted: #f4f4f5;
+  --color-surface-elevated: #ffffff;
   --color-surface-silver: color-mix(in srgb, #c0c0c0 14%, #ffffff);
   --color-ink: #333333;
   --color-ink-soft: #5c5c5c;
   --color-muted: #8a8a8a;
   --color-border-subtle: color-mix(in srgb, #c0c0c0 55%, transparent);
+  --color-border-strong: color-mix(in srgb, #c0c0c0 80%, #333333);
   --color-danger: #c62828;
   --color-success: #1b7a3d;
+  --color-scrim: #111111;
 
   --font-arabic: "Cairo", "IBM Plex Sans Arabic", sans-serif;
-  --font-latin: "Plus Jakarta Sans", sans-serif;
+  --font-latin: "Plus Jakarta Sans", "Inter", sans-serif;
 
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
 
-  --shadow-panel: 0 10px 28px -16px rgb(17 17 17 / 0.16),
-    0 2px 8px -4px rgb(17 17 17 / 0.08);
+  --shadow-panel: 0 12px 32px -18px rgb(17 17 17 / 0.18),
+    0 4px 12px -6px rgb(17 17 17 / 0.08);
+  --shadow-panel-hover: 0 18px 40px -18px rgb(255 106 0 / 0.22),
+    0 8px 18px -10px rgb(17 17 17 / 0.12);
+}
+
+html[data-theme="dark"] {
+  --color-canvas: #111111;
+  --color-surface: #181818;
+  --color-surface-muted: #151515;
+  --color-surface-elevated: #222222;
+  --color-surface-silver: color-mix(in srgb, #333333 70%, #111111);
+  --color-ink: #ffffff;
+  --color-ink-soft: #d0d0d0;
+  --color-muted: #a8a8a8;
+  --color-charcoal: #f2f2f2;
+  --color-obsidian: #ffffff;
+  --color-scrim: #000000;
+  --color-border-subtle: color-mix(in srgb, #c0c0c0 22%, transparent);
+  --color-border-strong: color-mix(in srgb, #c0c0c0 35%, #333333);
+  --shadow-panel: 0 16px 36px -18px rgb(0 0 0 / 0.55),
+    0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-panel-hover: 0 20px 44px -16px rgb(255 106 0 / 0.28),
+    0 0 0 1px rgb(255 106 0 / 0.18);
 }
 
 @layer base {
   :root {
     color-scheme: light;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
   }
 
   html {
@@ -42,23 +71,25 @@
   body {
     @apply m-0 min-h-screen bg-surface-muted text-ink antialiased;
     font-family: var(--font-latin);
+    line-height: 1.6;
     background-image:
       radial-gradient(
         900px 420px at 100% -10%,
-        color-mix(in srgb, var(--color-brand) 10%, transparent),
+        color-mix(in srgb, var(--color-brand) 12%, transparent),
         transparent 60%
       ),
       radial-gradient(
         700px 360px at -10% 20%,
-        color-mix(in srgb, var(--color-precision) 12%, transparent),
+        color-mix(in srgb, var(--color-precision) 10%, transparent),
         transparent 55%
       ),
       linear-gradient(
         180deg,
-        #ffffff 0%,
-        color-mix(in srgb, #c0c0c0 12%, #ffffff) 100%
+        var(--color-canvas) 0%,
+        var(--color-surface-muted) 100%
       );
     background-attachment: fixed;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   html[lang="ar"] body,
@@ -86,6 +117,10 @@
     outline-offset: 2px;
   }
 
+  img {
+    max-width: 100%;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -97,14 +132,21 @@
   }
 }
 
-@layer utilities {
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
+@layer components {
+  .panel-surface {
+    @apply rounded-xl border border-border-subtle bg-surface-elevated;
+    box-shadow: var(--shadow-panel);
+    transition:
+      box-shadow 200ms ease,
+      transform 200ms ease,
+      border-color 200ms ease,
+      background-color 200ms ease;
   }
 
-  .panel-surface {
-    @apply rounded-xl border border-border-subtle bg-canvas;
-    box-shadow: var(--shadow-panel);
+  .panel-surface-interactive:hover {
+    box-shadow: var(--shadow-panel-hover);
+    border-color: color-mix(in srgb, var(--color-brand) 35%, var(--color-border-subtle));
+    transform: translateY(-1px);
   }
 
   .accent-rail {
@@ -116,15 +158,18 @@
     );
   }
 
-  .brand-gradient-text {
+  .brand-bar {
     background: linear-gradient(
       90deg,
       var(--color-brand),
       var(--color-brand-gold),
       var(--color-precision)
     );
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
