@@ -1,0 +1,69 @@
+import { Menu } from 'lucide-react'
+import { useLanguage } from '@/context/LanguageContext'
+
+interface TopbarProps {
+  title: string
+  subtitle?: string
+  onMenu: () => void
+}
+
+export function Topbar({ title, subtitle, onMenu }: TopbarProps) {
+  const { locale, setLocale, t } = useLanguage()
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-border-subtle bg-canvas/90 backdrop-blur-md">
+      <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-start gap-3">
+          <button
+            type="button"
+            className="mt-0.5 rounded-md border border-border-subtle p-2 text-charcoal hover:bg-surface-muted lg:hidden"
+            onClick={onMenu}
+            aria-label={t('nav.openMenu')}
+          >
+            <Menu className="size-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-extrabold text-obsidian sm:text-2xl">
+              {title}
+            </h1>
+            {subtitle ? (
+              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink-soft">
+                {subtitle}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div
+          className="inline-flex shrink-0 rounded-md border border-border-subtle bg-surface-muted p-1"
+          role="group"
+          aria-label="Language"
+        >
+          <button
+            type="button"
+            onClick={() => setLocale('ar')}
+            className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
+              locale === 'ar'
+                ? 'bg-obsidian text-canvas'
+                : 'text-ink-soft hover:text-charcoal'
+            }`}
+          >
+            {t('lang.ar')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLocale('en')}
+            className={`min-h-9 rounded px-3 text-xs font-bold transition duration-200 ${
+              locale === 'en'
+                ? 'bg-obsidian text-canvas'
+                : 'text-ink-soft hover:text-charcoal'
+            }`}
+          >
+            {t('lang.en')}
+          </button>
+        </div>
+      </div>
+      <div className="h-1 w-full bg-gradient-to-r from-brand via-brand-gold to-precision" />
+    </header>
+  )
+}
