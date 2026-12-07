@@ -16,6 +16,11 @@ function availabilityLabel(inStock: boolean, locale: 'ar' | 'en') {
   return inStock ? 'In stock' : 'Out of stock'
 }
 
+function statusLabel(inStock: boolean, locale: 'ar' | 'en') {
+  if (locale === 'ar') return inStock ? 'نشط' : 'غير نشط'
+  return inStock ? 'Active' : 'Inactive'
+}
+
 function stamp(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -34,39 +39,47 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url)
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
 export async function exportProductsToExcel(
   products: Product[],
-  locale: 'ar' | 'en',
+  locale: 'ar' | 'en' = 'ar',
 ): Promise<void> {
   const XLSX = await import('xlsx')
 
   const rows = products.map((p) => ({
-    SKU: p.sku,
-    'Name AR': p.name_ar,
-    'Name EN': p.name_en,
-    Category: categoryLabel(p.category, locale),
-    'Price (LYD)': Math.round(Number(p.price_lyd) || 0),
-    Unit: p.volume ?? '',
-    Status: availabilityLabel(p.in_stock, locale),
-    Brand: p.brand,
-    Description: locale === 'ar' ? p.description_ar : p.description_en,
+    الرمز: p.sku,
+    'اسم المنتج': p.name_ar || p.name_en,
+    الفئة: categoryLabel(p.category, 'ar'),
+    السعر: Math.round(Number(p.price_lyd) || 0),
+    الوحدة: p.volume ?? '',
+    المخزون: availabilityLabel(p.in_stock, 'ar'),
+    الحالة: statusLabel(p.in_stock, 'ar'),
+    الوصف: p.description_ar || p.description_en || '',
   }))
 
   const sheet = XLSX.utils.json_to_sheet(rows)
+  ;(sheet as Record<string, unknown>)['!dir'] = 'rtl'
   sheet['!cols'] = [
-    { wch: 16 },
+    { wch: 14 },
     { wch: 28 },
-    { wch: 28 },
-    { wch: 12 },
     { wch: 12 },
     { wch: 10 },
+    { wch: 10 },
     { wch: 12 },
-    { wch: 14 },
-    { wch: 40 },
+    { wch: 10 },
+    { wch: 42 },
   ]
 
   const book = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(book, sheet, 'Products')
+  XLSX.utils.book_append_sheet(book, sheet, 'المنتجات')
   const buffer = XLSX.write(book, { bookType: 'xlsx', type: 'array' })
   downloadBlob(
     new Blob([buffer], {
@@ -74,73 +87,74 @@ export async function exportProductsToExcel(
     }),
     `almasfah-products-${stamp()}.xlsx`,
   )
+  void locale
 }
 
 export async function exportProductsToPdf(
   products: Product[],
-  locale: 'ar' | 'en',
+  locale: 'ar' | 'en' = 'ar',
 ): Promise<void> {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import('html2canvas'),
     import('jspdf'),
   ])
 
-  const isAr = locale === 'ar'
-  const title = isAr ? 'قائمة منتجات المصفاة' : 'Al-Masfah Products Catalog'
-  const dateLabel = new Intl.DateTimeFormat(isAr ? 'ar-LY' : 'en-GB', {
+  const dateLabel = new Intl.DateTimeFormat('ar-LY', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date())
 
   const host = document.createElement('div')
   host.style.cssText =
-    'position:fixed;left:-10000px;top:0;width:920px;background:#ffffff;color:#111111;padding:28px;font-family:Cairo,IBM Plex Sans Arabic,Plus Jakarta Sans,sans-serif;'
-  host.setAttribute('dir', isAr ? 'rtl' : 'ltr')
-  host.lang = locale
+    'position:fixed;left:-10000px;top:0;width:1100px;background:#ffffff;color:#111111;padding:28px;font-family:Cairo,IBM Plex Sans Arabic,Tahoma,sans-serif;'
+  host.setAttribute('dir', 'rtl')
+  host.lang = 'ar'
 
   const rowsHtml = products
     .map((p, index) => {
-      const name = isAr ? p.name_ar : p.name_en
-      const desc = (isAr ? p.description_ar : p.description_en) || '—'
       return `<tr>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;">${index + 1}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;direction:ltr;text-align:left;">${escapeHtml(p.sku)}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;">${escapeHtml(name)}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;">${escapeHtml(categoryLabel(p.category, locale))}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;font-variant-numeric:tabular-nums;">${escapeHtml(formatLyd(Math.round(Number(p.price_lyd) || 0), locale))}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;direction:ltr;text-align:left;">${escapeHtml(p.volume ?? '—')}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:11px;">${escapeHtml(availabilityLabel(p.in_stock, locale))}</td>
-        <td style="padding:8px;border:1px solid #d0d0d0;font-size:10px;">${escapeHtml(desc)}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;text-align:center;">${index + 1}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;direction:ltr;text-align:left;">${escapeHtml(p.sku)}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;">${escapeHtml(p.name_ar || p.name_en)}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;">${escapeHtml(categoryLabel(p.category, 'ar'))}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;font-variant-numeric:tabular-nums;">${escapeHtml(formatLyd(Math.round(Number(p.price_lyd) || 0), 'ar'))}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;">${escapeHtml(availabilityLabel(p.in_stock, 'ar'))}</td>
+        <td style="padding:9px 8px;border:1px solid #c8c8c8;font-size:12px;">${escapeHtml(statusLabel(p.in_stock, 'ar'))}</td>
       </tr>`
     })
     .join('')
 
   host.innerHTML = `
-    <div style="border-top:4px solid #FF6A00;padding-top:12px;">
-      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:18px;">
+    <div style="border-top:5px solid #FF6A00;padding-top:14px;">
+      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:18px;">
         <div>
-          <h1 style="margin:0;font-size:22px;color:#111111;">${escapeHtml(title)}</h1>
-          <p style="margin:6px 0 0;font-size:12px;color:#5c5c5c;">${escapeHtml(dateLabel)}</p>
+          <h1 style="margin:0;font-size:26px;line-height:1.35;color:#111111;font-weight:800;">المصفاة — تقرير المنتجات</h1>
+          <p style="margin:8px 0 0;font-size:13px;color:#5c5c5c;line-height:1.6;">تاريخ التصدير: ${escapeHtml(dateLabel)}</p>
+          <p style="margin:4px 0 0;font-size:13px;color:#5c5c5c;line-height:1.6;">إجمالي المنتجات: <strong>${products.length}</strong></p>
         </div>
-        <div style="text-align:${isAr ? 'left' : 'right'};">
-          <p style="margin:0;font-size:16px;font-weight:800;color:#FF6A00;">المصفاة</p>
-          <p style="margin:4px 0 0;font-size:11px;color:#333333;">Al-Masfah</p>
+        <div style="text-align:left;">
+          <p style="margin:0;font-size:18px;font-weight:800;color:#FF6A00;">Al-Masfah</p>
+          <p style="margin:4px 0 0;font-size:12px;color:#333333;">لوحة التحكم</p>
         </div>
       </div>
-      <table style="width:100%;border-collapse:collapse;">
+      <table style="width:100%;border-collapse:collapse;table-layout:fixed;">
         <thead>
           <tr style="background:#111111;color:#ffffff;">
-            <th style="padding:8px;font-size:11px;text-align:start;">#</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">SKU</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'الاسم' : 'Name'}</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'التصنيف' : 'Category'}</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'السعر' : 'Price'}</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'الوحدة' : 'Unit'}</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'الحالة' : 'Status'}</th>
-            <th style="padding:8px;font-size:11px;text-align:start;">${isAr ? 'الوصف' : 'Description'}</th>
+            <th style="padding:10px 8px;font-size:12px;width:42px;">#</th>
+            <th style="padding:10px 8px;font-size:12px;width:110px;">الرمز</th>
+            <th style="padding:10px 8px;font-size:12px;">المنتج</th>
+            <th style="padding:10px 8px;font-size:12px;width:90px;">الفئة</th>
+            <th style="padding:10px 8px;font-size:12px;width:100px;">السعر</th>
+            <th style="padding:10px 8px;font-size:12px;width:90px;">المخزون</th>
+            <th style="padding:10px 8px;font-size:12px;width:90px;">الحالة</th>
           </tr>
         </thead>
-        <tbody>${rowsHtml || `<tr><td colspan="8" style="padding:16px;border:1px solid #d0d0d0;text-align:center;">${isAr ? 'لا توجد منتجات' : 'No products'}</td></tr>`}</tbody>
+        <tbody>
+          ${
+            rowsHtml ||
+            `<tr><td colspan="7" style="padding:18px;border:1px solid #c8c8c8;text-align:center;">لا توجد منتجات</td></tr>`
+          }
+        </tbody>
       </table>
     </div>
   `
@@ -154,11 +168,11 @@ export async function exportProductsToPdf(
       useCORS: true,
     })
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95)
+    const imgData = canvas.toDataURL('image/jpeg', 0.96)
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = pdf.internal.pageSize.getHeight()
-    const margin = 24
+    const margin = 22
     const usableWidth = pageWidth - margin * 2
     const imgHeight = (canvas.height * usableWidth) / canvas.width
 
@@ -168,7 +182,7 @@ export async function exportProductsToPdf(
     pdf.addImage(imgData, 'JPEG', margin, position, usableWidth, imgHeight)
     heightLeft -= pageHeight - margin * 2
 
-    while (heightLeft > 0) {
+    while (heightLeft > 12) {
       position = margin - (imgHeight - heightLeft)
       pdf.addPage()
       pdf.addImage(imgData, 'JPEG', margin, position, usableWidth, imgHeight)
@@ -179,13 +193,13 @@ export async function exportProductsToPdf(
   } finally {
     host.remove()
   }
+
+  void locale
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
+export function downloadJsonFile(data: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  })
+  downloadBlob(blob, filename)
 }

@@ -8,25 +8,44 @@ import { useToast } from '@/context/ToastContext'
 import {
   createLoyaltyCode,
   deleteLoyaltyCode,
+  getLoyaltySettings,
   listLoyaltyCodes,
   listLoyaltyLedger,
   updateLedgerStatus,
   updateLoyaltyCode,
+  updateLoyaltySettings,
 } from '@/services/loyaltyService'
 import type {
   LoyaltyCode,
   LoyaltyLedgerEntry,
   LoyaltyLedgerStatus,
+  LoyaltySettings,
 } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
-import { formatLyd } from '@/utils/money'
+import { formatLyd, parseLydInput } from '@/utils/money'
 
 type CodeFilter = 'all' | 'active' | 'used'
 type LedgerFilter = 'all' | 'pending' | 'approved' | 'rejected'
 
+const DEFAULT_SETTINGS: LoyaltySettings = {
+  id: 1,
+  min_redeem_points: 500,
+  lyd_per_100_points: 5,
+  points_per_10_lyd: 1,
+  is_redemption_enabled: true,
+  updated_at: '',
+}
+
 export function LoyaltyPage() {
   const { locale, t } = useLanguage()
   const { push } = useToast()
+
+  const [settings, setSettings] = useState<LoyaltySettings>(DEFAULT_SETTINGS)
+  const [minRedeem, setMinRedeem] = useState('500')
+  const [lydPer100, setLydPer100] = useState('5')
+  const [pointsPer10, setPointsPer10] = useState('1')
+  const [redemptionEnabled, setRedemptionEnabled] = useState(true)
+  const [settingsSaving, setSettingsSaving] = useState(false)
 
   const [codes, setCodes] = useState<LoyaltyCode[]>([])
   const [ledger, setLedger] = useState<LoyaltyLedgerEntry[]>([])
@@ -36,7 +55,8 @@ export function LoyaltyPage() {
   const [codeFilter, setCodeFilter] = useState<CodeFilter>('all')
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('pending')
   const [codeQuery, setCodeQuery] = useState('')
-  const [ledgerQuery, setLedgerQuery] = useState('')
+  const [phoneQuery, setPhoneQuery] = useState('')
+  const [orderQuery, setOrderQuery] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
   const [codeText, setCodeText] = useState('')
@@ -50,14 +70,24 @@ export function LoyaltyPage() {
   const [deleting, setDeleting] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
 
+  const applySettingsForm = useCallback((row: LoyaltySettings) => {
+    setSettings(row)
+    setMinRedeem(String(Math.round(Number(row.min_redeem_points) || 500)))
+    setLydPer100(String(Number(row.lyd_per_100_points) || 5))
+    setPointsPer10(String(Math.round(Number(row.points_per_10_lyd) || 1)))
+    setRedemptionEnabled(Boolean(row.is_redemption_enabled))
+  }, [])
+
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [codeRows, ledgerRows] = await Promise.all([
+      const [settingsRow, codeRows, ledgerRows] = await Promise.all([
+        getLoyaltySettings(),
         listLoyaltyCodes(),
         listLoyaltyLedger(),
       ])
+      applySettingsForm(settingsRow)
       setCodes(codeRows)
       setLedger(ledgerRows)
     } catch (err) {
@@ -65,7 +95,7 @@ export function LoyaltyPage() {
     } finally {
       setLoading(false)
     }
-  }, [t])
+  }, [applySettingsForm, t])
 
   useEffect(() => {
     void load()
@@ -86,69 +116,115 @@ export function LoyaltyPage() {
   }, [codes, codeFilter, codeQuery])
 
   const filteredLedger = useMemo(() => {
-    const q = ledgerQuery.trim().toLowerCase()
+    const phone = phoneQuery.trim().toLowerCase()
+    const order = orderQuery.trim().toLowerCase()
     return ledger.filter((row) => {
       if (ledgerFilter !== 'all' && row.status !== ledgerFilter) return false
-      if (!q) return true
-      return (
-        row.customer_name.toLowerCase().includes(q) ||
-        row.customer_phone.toLowerCase().includes(q) ||
-        row.order_ref.toLowerCase().includes(q) ||
-        row.applied_code.toLowerCase().includes(q) ||
-        row.issued_next_code.toLowerCase().includes(q)
-      )
+      if (phone && !row.customer_phone.toLowerCase().includes(phone)) return false
+      if (order && !row.order_ref.toLowerCase().includes(order)) return false
+      return true
     })
-  }, [ledger, ledgerFilter, ledgerQuery])
+  }, [ledger, ledgerFilter, orderQuery, phoneQuery])
 
-  async function handleCreateCode(e: React.FormEvent) {
-    e.preventDefault()
-    const points = Number.parseInt(bonusPoints.replace(/[^\d]/g, ''), 10)
-    if (!codeText.trim()) {
-      setFormError(t('common.required'))
-      return
-    }
-    if (!Number.isFinite(points) || points < 0) {
-      setFormError(t('loyalty.invalidPoints'))
-      return
-    }
+  const handleSaveSettings = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
+      const minPoints = parseLydInput(minRedeem)
+      const per10 = parseLydInput(pointsPer10)
+      const lyd = Number(lydPer100.replace(/[^\d.]/g, ''))
 
-    setSaving(true)
-    setFormError(null)
-    try {
-      await createLoyaltyCode({
-        code: codeText,
-        bonus_points: points,
-        is_single_use: singleUse,
-        is_active: active,
-      })
-      push(t('loyalty.codeSaved'), 'success')
-      setFormOpen(false)
-      setCodeText('')
-      setBonusPoints('50')
-      setSingleUse(true)
-      setActive(true)
-      await load()
-    } catch (err) {
-      push(friendlyError(err, t('common.error')), 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
+      if (
+        minPoints === null ||
+        per10 === null ||
+        !Number.isFinite(lyd) ||
+        lyd < 0
+      ) {
+        push(t('loyalty.invalidSettings'), 'error')
+        return
+      }
 
-  async function toggleActive(row: LoyaltyCode) {
-    setBusyId(row.id)
-    try {
-      await updateLoyaltyCode(row.id, { is_active: !row.is_active })
-      push(t('loyalty.codeSaved'), 'success')
-      await load()
-    } catch (err) {
-      push(friendlyError(err, t('common.error')), 'error')
-    } finally {
-      setBusyId(null)
-    }
-  }
+      setSettingsSaving(true)
+      try {
+        const saved = await updateLoyaltySettings({
+          min_redeem_points: minPoints,
+          lyd_per_100_points: lyd,
+          points_per_10_lyd: per10,
+          is_redemption_enabled: redemptionEnabled,
+        })
+        applySettingsForm(saved)
+        push(t('loyalty.settingsSaved'), 'success')
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setSettingsSaving(false)
+      }
+    },
+    [
+      applySettingsForm,
+      lydPer100,
+      minRedeem,
+      pointsPer10,
+      push,
+      redemptionEnabled,
+      t,
+    ],
+  )
 
-  async function handleDeleteCode() {
+  const handleCreateCode = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault()
+      const points = Number.parseInt(bonusPoints.replace(/[^\d]/g, ''), 10)
+      if (!codeText.trim()) {
+        setFormError(t('common.required'))
+        return
+      }
+      if (!Number.isFinite(points) || points < 0) {
+        setFormError(t('loyalty.invalidPoints'))
+        return
+      }
+
+      setSaving(true)
+      setFormError(null)
+      try {
+        await createLoyaltyCode({
+          code: codeText,
+          bonus_points: points,
+          is_single_use: singleUse,
+          is_active: active,
+        })
+        push(t('loyalty.codeSaved'), 'success')
+        setFormOpen(false)
+        setCodeText('')
+        setBonusPoints('50')
+        setSingleUse(true)
+        setActive(true)
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setSaving(false)
+      }
+    },
+    [active, bonusPoints, codeText, load, push, singleUse, t],
+  )
+
+  const toggleActive = useCallback(
+    async (row: LoyaltyCode) => {
+      setBusyId(row.id)
+      try {
+        await updateLoyaltyCode(row.id, { is_active: !row.is_active })
+        push(t('loyalty.codeSaved'), 'success')
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setBusyId(null)
+      }
+    },
+    [load, push, t],
+  )
+
+  const handleDeleteCode = useCallback(async () => {
     if (!pendingDelete) return
     setDeleting(true)
     try {
@@ -161,23 +237,26 @@ export function LoyaltyPage() {
     } finally {
       setDeleting(false)
     }
-  }
+  }, [load, pendingDelete, push, t])
 
-  async function setStatus(row: LoyaltyLedgerEntry, status: LoyaltyLedgerStatus) {
-    setBusyId(row.id)
-    try {
-      await updateLedgerStatus(row.id, status)
-      push(
-        status === 'approved' ? t('loyalty.approved') : t('loyalty.rejected'),
-        'success',
-      )
-      await load()
-    } catch (err) {
-      push(friendlyError(err, t('common.error')), 'error')
-    } finally {
-      setBusyId(null)
-    }
-  }
+  const setStatus = useCallback(
+    async (row: LoyaltyLedgerEntry, status: LoyaltyLedgerStatus) => {
+      setBusyId(row.id)
+      try {
+        await updateLedgerStatus(row.id, status)
+        push(
+          status === 'approved' ? t('loyalty.approved') : t('loyalty.rejected'),
+          'success',
+        )
+        await load()
+      } catch (err) {
+        push(friendlyError(err, t('common.error')), 'error')
+      } finally {
+        setBusyId(null)
+      }
+    },
+    [load, push, t],
+  )
 
   if (loading) return <LoadingBlock label={t('common.loading')} />
   if (error) {
@@ -192,6 +271,63 @@ export function LoyaltyPage() {
 
   return (
     <div className="space-y-6">
+      <section className="panel-surface overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-border-subtle px-4 py-4 sm:px-5">
+          <span className="h-8 w-1.5 rounded-full accent-rail" />
+          <h2 className="text-base font-extrabold text-obsidian">
+            {t('loyalty.settingsTitle')}
+          </h2>
+        </div>
+        <form
+          onSubmit={handleSaveSettings}
+          className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5"
+          noValidate
+        >
+          <TextField
+            label={t('loyalty.minRedeem')}
+            value={minRedeem}
+            onChange={(e) => setMinRedeem(e.target.value)}
+            inputMode="numeric"
+            className="tabular-nums"
+            dir="ltr"
+          />
+          <TextField
+            label={t('loyalty.lydPer100')}
+            value={lydPer100}
+            onChange={(e) => setLydPer100(e.target.value)}
+            inputMode="decimal"
+            className="tabular-nums"
+            dir="ltr"
+          />
+          <TextField
+            label={t('loyalty.pointsPer10')}
+            value={pointsPer10}
+            onChange={(e) => setPointsPer10(e.target.value)}
+            inputMode="numeric"
+            className="tabular-nums"
+            dir="ltr"
+          />
+          <ToggleField
+            label={t('loyalty.redemptionEnabled')}
+            checked={redemptionEnabled}
+            onChange={setRedemptionEnabled}
+          />
+          <div className="sm:col-span-2 flex justify-end">
+            <Button type="submit" loading={settingsSaving}>
+              {settingsSaving ? t('common.saving') : t('common.save')}
+            </Button>
+          </div>
+          {settings.updated_at ? (
+            <p className="sm:col-span-2 text-xs text-muted tabular-nums">
+              {new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY' : 'en-GB', {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+              }).format(new Date(settings.updated_at))}
+            </p>
+          ) : null}
+        </form>
+      </section>
+
       <section className="panel-surface overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-border-subtle px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-center gap-3">
@@ -400,14 +536,33 @@ export function LoyaltyPage() {
         </div>
 
         <div className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <input
-              value={ledgerQuery}
-              onChange={(e) => setLedgerQuery(e.target.value)}
-              placeholder={t('common.search')}
-              className="min-h-11 w-full rounded-md border border-border-subtle bg-surface-elevated px-3 text-sm focus:border-brand focus:outline-none sm:max-w-xs"
-            />
-            <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-charcoal">
+                {t('loyalty.searchPhone')}
+              </span>
+              <input
+                value={phoneQuery}
+                onChange={(e) => setPhoneQuery(e.target.value)}
+                placeholder="091..."
+                className="min-h-11 w-full rounded-md border border-border-subtle bg-surface-elevated px-3 text-sm tabular-nums focus:border-brand focus:outline-none"
+                dir="ltr"
+                inputMode="tel"
+              />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold text-charcoal">
+                {t('loyalty.searchOrder')}
+              </span>
+              <input
+                value={orderQuery}
+                onChange={(e) => setOrderQuery(e.target.value)}
+                placeholder="ORD-..."
+                className="min-h-11 w-full rounded-md border border-border-subtle bg-surface-elevated px-3 text-sm focus:border-brand focus:outline-none"
+                dir="ltr"
+              />
+            </label>
+            <div className="flex flex-wrap content-end gap-2 sm:col-span-2 lg:col-span-1">
               {(
                 [
                   ['all', 'loyalty.filterAll'],
@@ -446,7 +601,10 @@ export function LoyaltyPage() {
                       <p className="truncate text-base font-extrabold text-obsidian">
                         {row.customer_name || t('loyalty.none')}
                       </p>
-                      <p className="mt-1 text-sm tabular-nums text-ink-soft" dir="ltr">
+                      <p
+                        className="mt-1 text-sm tabular-nums text-ink-soft"
+                        dir="ltr"
+                      >
                         {row.customer_phone || t('loyalty.none')}
                       </p>
                     </div>
@@ -483,6 +641,19 @@ export function LoyaltyPage() {
                       label={t('loyalty.totalPoints')}
                       value={String(
                         Math.round(Number(row.total_points_earned) || 0),
+                      )}
+                    />
+                    <Meta
+                      label={t('loyalty.pointsRedeemed')}
+                      value={String(
+                        Math.round(Number(row.points_redeemed) || 0),
+                      )}
+                    />
+                    <Meta
+                      label={t('loyalty.discountAmount')}
+                      value={formatLyd(
+                        Math.round(Number(row.discount_amount) || 0),
+                        locale,
                       )}
                     />
                     <Meta
@@ -542,7 +713,10 @@ export function LoyaltyPage() {
             <p className="text-base font-extrabold text-obsidian">
               {t('common.confirmDelete')}
             </p>
-            <p className="mt-2 text-sm font-bold tracking-wide text-ink-soft" dir="ltr">
+            <p
+              className="mt-2 text-sm font-bold tracking-wide text-ink-soft"
+              dir="ltr"
+            >
               {pendingDelete.code}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">

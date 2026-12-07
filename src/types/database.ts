@@ -119,9 +119,22 @@ export interface LoyaltyLedgerEntry {
   base_points: number
   bonus_points: number
   total_points_earned: number
+  points_redeemed: number
+  discount_amount: number
   applied_code: string
   issued_next_code: string
   status: LoyaltyLedgerStatus
   notes: string
   created_at: string
 }
+
+export interface LoyaltySettings {
+  id: number
+  min_redeem_points: number
+  lyd_per_100_points: number
+  points_per_10_lyd: number
+  is_redemption_enabled: boolean
+  updated_at: string
+}
+
+export type LoyaltySettingsUpdate = Omit<LoyaltySettings, 'id' | 'updated_at'>
