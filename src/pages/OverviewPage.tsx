@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   Droplets,
   FileText,
+  Gift,
   MapPin,
   MessageCircle,
   Package,
@@ -12,27 +13,36 @@ import {
 import { ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
 import { useLanguage } from '@/context/LanguageContext'
 import { getContactSettings } from '@/services/contactService'
+import { listLoyaltyLedger } from '@/services/loyaltyService'
 import { listProducts } from '@/services/productService'
-import type { ContactSettings, Product } from '@/types/database'
+import type {
+  ContactSettings,
+  LoyaltyLedgerEntry,
+  Product,
+} from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 
 export function OverviewPage() {
   const { locale, t } = useLanguage()
   const [products, setProducts] = useState<Product[] | null>(null)
   const [contact, setContact] = useState<ContactSettings | null>(null)
+  const [ledger, setLedger] = useState<LoyaltyLedgerEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError(null)
     setProducts(null)
     setContact(null)
+    setLedger(null)
     try {
-      const [rows, settings] = await Promise.all([
+      const [rows, settings, ledgerRows] = await Promise.all([
         listProducts(),
         getContactSettings(),
+        listLoyaltyLedger(),
       ])
       setProducts(rows)
       setContact(settings)
+      setLedger(ledgerRows)
     } catch (err) {
       setError(friendlyError(err, t('common.error')))
     }
@@ -52,13 +62,13 @@ export function OverviewPage() {
     )
   }
 
-  if (!products || !contact) {
+  if (!products || !contact || !ledger) {
     return <LoadingBlock label={t('common.loading')} />
   }
 
   const featured = products.filter((p) => p.is_featured).length
   const inStock = products.filter((p) => p.in_stock).length
-  const outStock = products.length - inStock
+  const pendingLoyalty = ledger.filter((row) => row.status === 'pending').length
 
   const cards = [
     {
@@ -80,15 +90,16 @@ export function OverviewPage() {
       tone: 'from-precision to-brand',
     },
     {
-      label: t('overview.outStock'),
-      value: String(outStock),
-      icon: Package,
-      tone: 'from-charcoal to-obsidian',
+      label: t('overview.pendingLoyalty'),
+      value: String(pendingLoyalty),
+      icon: Gift,
+      tone: 'from-brand to-precision',
     },
   ]
 
   const quick = [
     { to: '/products', label: t('overview.quickProducts'), icon: Droplets },
+    { to: '/loyalty', label: t('overview.quickLoyalty'), icon: Gift },
     { to: '/content', label: t('overview.quickContent'), icon: FileText },
     { to: '/contact', label: t('overview.quickContact'), icon: PhoneCall },
   ]
@@ -171,7 +182,7 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {quick.map((item) => (
           <Link
             key={item.to}
@@ -187,6 +198,7 @@ export function OverviewPage() {
           </Link>
         ))}
       </div>
+
     </div>
   )
 }

@@ -82,3 +82,46 @@ export interface ContactSettings {
 }
 
 export type AsyncState = 'idle' | 'loading' | 'saving' | 'error' | 'success'
+
+export interface LoyaltyCode {
+  id: string
+  code: string
+  bonus_points: number
+  multiplier: number
+  min_order_amount: number
+  is_single_use: boolean
+  is_used: boolean
+  is_active: boolean
+  issued_for_order_ref: string
+  used_by_customer: string
+  used_at: string | null
+  created_at: string
+}
+
+export type LoyaltyCodeInsert = {
+  code: string
+  bonus_points: number
+  is_single_use: boolean
+  is_active: boolean
+  multiplier?: number
+  min_order_amount?: number
+  issued_for_order_ref?: string
+}
+
+export type LoyaltyLedgerStatus = 'pending' | 'approved' | 'rejected'
+
+export interface LoyaltyLedgerEntry {
+  id: string
+  order_ref: string
+  customer_name: string
+  customer_phone: string
+  order_subtotal: number
+  base_points: number
+  bonus_points: number
+  total_points_earned: number
+  applied_code: string
+  issued_next_code: string
+  status: LoyaltyLedgerStatus
+  notes: string
+  created_at: string
+}

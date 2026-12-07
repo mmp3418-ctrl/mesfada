@@ -3,6 +3,8 @@ import {
   Droplets,
   LayoutDashboard,
   FileText,
+  Gift,
+  KeyRound,
   PhoneCall,
   X,
 } from 'lucide-react'
@@ -12,6 +14,8 @@ import { useLanguage } from '@/context/LanguageContext'
 const links = [
   { to: '/', icon: LayoutDashboard, key: 'nav.overview' as const, end: true },
   { to: '/products', icon: Droplets, key: 'nav.products' as const },
+  { to: '/loyalty', icon: Gift, key: 'nav.loyalty' as const },
+  { to: '/integration', icon: KeyRound, key: 'nav.integration' as const },
   { to: '/content', icon: FileText, key: 'nav.content' as const },
   { to: '/contact', icon: PhoneCall, key: 'nav.contact' as const },
 ]

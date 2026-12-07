@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { FileDown, FileSpreadsheet, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { ProductFormModal } from '@/components/products/ProductFormModal'
 import { Button } from '@/components/ui/Button'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateBlock'
@@ -19,6 +19,10 @@ import type {
 } from '@/types/database'
 import { friendlyError } from '@/utils/errors'
 import { formatLyd, parseLydInput } from '@/utils/money'
+import {
+  exportProductsToExcel,
+  exportProductsToPdf,
+} from '@/utils/productExport'
 
 export function ProductsPage() {
   const { locale, t } = useLanguage()
@@ -34,6 +38,7 @@ export function ProductsPage() {
   const [deleting, setDeleting] = useState(false)
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({})
   const [priceSaving, setPriceSaving] = useState<string | null>(null)
+  const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -70,6 +75,43 @@ export function ProductsPage() {
       )
     })
   }, [products, query, category])
+
+  const exportSource = useMemo(
+    () => (filtered.length > 0 ? filtered : products),
+    [filtered, products],
+  )
+
+  const handleExportExcel = useCallback(async () => {
+    if (exportSource.length === 0) {
+      push(t('products.exportEmpty'), 'error')
+      return
+    }
+    setExporting('excel')
+    try {
+      await exportProductsToExcel(exportSource, locale)
+      push(t('products.exportDone'), 'success')
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    } finally {
+      setExporting(null)
+    }
+  }, [exportSource, locale, push, t])
+
+  const handleExportPdf = useCallback(async () => {
+    if (exportSource.length === 0) {
+      push(t('products.exportEmpty'), 'error')
+      return
+    }
+    setExporting('pdf')
+    try {
+      await exportProductsToPdf(exportSource, locale)
+      push(t('products.exportDone'), 'success')
+    } catch (err) {
+      push(friendlyError(err, t('common.error')), 'error')
+    } finally {
+      setExporting(null)
+    }
+  }, [exportSource, locale, push, t])
 
   async function handleSave(payload: ProductInsert, id?: string) {
     try {
@@ -152,6 +194,28 @@ export function ProductsPage() {
             <option value="fluids">{t('products.category.fluids')}</option>
             <option value="services">{t('products.category.services')}</option>
           </select>
+          <Button
+            variant="secondary"
+            disabled={exporting !== null}
+            loading={exporting === 'excel'}
+            onClick={() => void handleExportExcel()}
+          >
+            <FileSpreadsheet className="size-4" />
+            {exporting === 'excel'
+              ? t('products.exporting')
+              : t('products.exportExcel')}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={exporting !== null}
+            loading={exporting === 'pdf'}
+            onClick={() => void handleExportPdf()}
+          >
+            <FileDown className="size-4" />
+            {exporting === 'pdf'
+              ? t('products.exporting')
+              : t('products.exportPdf')}
+          </Button>
           <Button
             onClick={() => {
               setEditing(null)

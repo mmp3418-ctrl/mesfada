@@ -9,6 +9,11 @@ import type { TranslationKey } from '@/i18n/translations'
 const titles: Record<string, { title: TranslationKey; subtitle?: TranslationKey }> = {
   '/': { title: 'overview.title', subtitle: 'overview.subtitle' },
   '/products': { title: 'products.title', subtitle: 'products.subtitle' },
+  '/loyalty': { title: 'loyalty.title', subtitle: 'loyalty.subtitle' },
+  '/integration': {
+    title: 'integration.title',
+    subtitle: 'integration.subtitle',
+  },
   '/content': { title: 'content.title', subtitle: 'content.subtitle' },
   '/contact': { title: 'contact.title', subtitle: 'contact.subtitle' },
 }
